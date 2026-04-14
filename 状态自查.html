@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f0f0f">
+<title>状态自查</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0f0f0f;
+  --surface: #1a1a1a;
+  --surface2: #242424;
+  --border: #2e2e2e;
+  --text: #e8e4dc;
+  --text-dim: #6e6a62;
+  --accent: #c8a97e;
+  --accent-soft: rgba(200,169,126,0.12);
+  --green: #4a9e7a;
+  --green-soft: rgba(74,158,122,0.12);
+  --danger: #c06060;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { background: var(--bg); color: var(--text); font-family: 'Noto Serif SC', serif; min-height: 100vh; overflow-x: hidden; }
+
+/* PAGES */
+.page { display: none; min-height: 100vh; }
+.page.active { display: block; animation: fadeUp 0.22s ease both; }
+@keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+/* SHARED */
+.hdr { padding: 52px 22px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--bg); z-index: 100; }
+.hdr-row { display: flex; justify-content: space-between; align-items: flex-start; }
+.hdr-title { font-size: 21px; font-weight: 300; letter-spacing: 0.08em; }
+.hdr-sub { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--text-dim); margin-top: 4px; letter-spacing: 0.1em; }
+.ghost-btn { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--text-dim); background: none; border: 1px solid var(--border); padding: 6px 12px; border-radius: 4px; cursor: pointer; letter-spacing: 0.05em; transition: background 0.2s; }
+.ghost-btn:active { background: var(--surface2); }
+.prog-bar { margin-top: 14px; height: 2px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.prog-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s cubic-bezier(.4,0,.2,1); width: 0%; }
+
+/* CHECK PAGE */
+.section { padding: 0 20px; margin-top: 22px; }
+.sec-label { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--text-dim); letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 10px; padding-left: 2px; }
+.badge { font-family: 'Space Mono', monospace; font-size: 10px; background: var(--accent); color: #0f0f0f; padding: 2px 7px; border-radius: 20px; display: none; margin-left: 8px; }
+.badge.show { display: inline; }
+.item { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; overflow: hidden; transition: border-color 0.2s, background 0.2s; cursor: pointer; user-select: none; }
+.item.checked { background: var(--green-soft); border-color: rgba(74,158,122,0.3); }
+.item-main { display: flex; align-items: center; padding: 14px; gap: 12px; }
+.chk-circle { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--border); flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.2s; position: relative; }
+.item.checked .chk-circle { border-color: var(--green); background: var(--green); }
+.chk-circle::after { content: ''; width: 5px; height: 9px; border-right: 2px solid #0f0f0f; border-bottom: 2px solid #0f0f0f; transform: rotate(40deg) translate(-1px,-1px); opacity: 0; transition: opacity 0.15s; }
+.item.checked .chk-circle::after { opacity: 1; }
+.item-body { flex: 1; }
+.item-name { font-size: 15px; line-height: 1.4; }
+.item-hint { font-size: 12px; color: var(--text-dim); margin-top: 3px; line-height: 1.55; display: none; }
+.item.expanded .item-hint { display: block; }
+.expand-btn { font-family: 'Space Mono', monospace; font-size: 16px; color: var(--text-dim); flex-shrink: 0; padding: 4px; transition: transform 0.2s; }
+.item.expanded .expand-btn { transform: rotate(45deg); color: var(--accent); }
+
+.cust-section { padding: 20px 20px 12px; }
+.add-row { display: flex; gap: 8px; margin-top: 10px; }
+.cust-input { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 11px 14px; font-family: 'Noto Serif SC', serif; font-size: 14px; color: var(--text); outline: none; transition: border-color 0.2s; }
+.cust-input:focus { border-color: var(--accent); }
+.cust-input::placeholder { color: var(--text-dim); }
+.add-btn { background: var(--accent); border: none; border-radius: 8px; padding: 11px 16px; color: #0f0f0f; font-family: 'Space Mono', monospace; font-size: 18px; cursor: pointer; transition: opacity 0.2s; }
+.add-btn:active { opacity: 0.7; }
+.cust-item { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; display: flex; align-items: center; padding: 13px 14px; gap: 12px; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.cust-item.checked { background: var(--green-soft); border-color: rgba(74,158,122,0.3); }
+.cust-item-text { flex: 1; font-size: 15px; }
+.del-btn { font-size: 18px; color: var(--text-dim); background: none; border: none; cursor: pointer; padding: 4px; opacity: 0.4; }
+.del-btn:active { opacity: 1; color: var(--danger); }
+
+.confirm-wrap { padding: 20px; }
+.confirm-btn { width: 100%; padding: 16px; background: var(--accent); border: none; border-radius: 12px; font-family: 'Noto Serif SC', serif; font-size: 16px; color: #0f0f0f; letter-spacing: 0.1em; cursor: pointer; transition: opacity 0.2s; opacity: 0.35; pointer-events: none; }
+.confirm-btn.ready { opacity: 1; pointer-events: auto; }
+.confirm-btn:active { opacity: 0.75; }
+
+/* SUMMARY PAGE */
+.sum-hdr { padding: 52px 22px 16px; border-bottom: 1px solid var(--border); }
+.sum-hdr-row { display: flex; align-items: center; gap: 12px; }
+.back-btn { font-size: 22px; color: var(--text-dim); background: none; border: none; cursor: pointer; padding: 2px 6px 2px 0; transition: color 0.2s; line-height: 1; }
+.back-btn:active { color: var(--accent); }
+.sum-title-wrap { flex: 1; }
+.sum-title { font-size: 20px; font-weight: 300; letter-spacing: 0.08em; }
+.sum-sub { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--text-dim); margin-top: 4px; letter-spacing: 0.1em; }
+.sum-stat { margin: 14px 22px 0; font-family: 'Space Mono', monospace; font-size: 11px; color: var(--text-dim); }
+.sum-stat .s-res { color: var(--green); font-weight: 700; }
+.sum-stat .s-tot { color: var(--accent); }
+.sum-section { padding: 0 20px; margin-top: 18px; }
+.sum-empty { text-align: center; padding: 60px 30px; font-size: 14px; color: var(--text-dim); line-height: 2.2; }
+
+.todo { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; overflow: hidden; transition: all 0.3s; cursor: pointer; user-select: none; }
+.todo.resolved { background: #111; border-color: #1e1e1e; }
+.todo-main { display: flex; align-items: center; padding: 14px; gap: 12px; }
+.todo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; transition: background 0.3s; }
+.todo.resolved .todo-dot { background: var(--green); }
+.todo-body { flex: 1; }
+.todo-name { font-size: 15px; line-height: 1.4; transition: color 0.3s, text-decoration 0.3s; }
+.todo.resolved .todo-name { text-decoration: line-through; color: var(--text-dim); }
+.todo-hint { font-size: 12px; color: var(--text-dim); margin-top: 3px; line-height: 1.55; display: none; }
+.todo.expanded .todo-hint { display: block; }
+.todo-exp { font-family: 'Space Mono', monospace; font-size: 16px; color: var(--text-dim); flex-shrink: 0; padding: 4px; transition: transform 0.2s; }
+.todo.expanded .todo-exp { transform: rotate(45deg); color: var(--accent); }
+.todo.resolved .todo-exp { opacity: 0.25; }
+
+/* HISTORY PAGE */
+.hist-hdr { padding: 52px 22px 16px; border-bottom: 1px solid var(--border); }
+.cal-wrap { padding: 16px 20px 8px; }
+.cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.cal-month { font-family: 'Space Mono', monospace; font-size: 12px; letter-spacing: 0.1em; }
+.cal-arr { font-size: 20px; color: var(--text-dim); background: none; border: none; cursor: pointer; padding: 4px 12px; transition: color 0.2s; }
+.cal-arr:active { color: var(--accent); }
+.cal-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 3px; }
+.cal-dow { text-align: center; font-family: 'Space Mono', monospace; font-size: 9px; color: var(--text-dim); padding: 4px 0; }
+.cal-day { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 13px; cursor: pointer; transition: all 0.15s; position: relative; color: var(--text-dim); }
+.cal-day.in-month { color: var(--text); }
+.cal-day.today { border: 1px solid var(--accent); color: var(--accent); }
+.cal-day.has-data { background: var(--surface2); }
+.cal-day.selected { background: var(--accent) !important; color: #0f0f0f !important; font-weight: 700; border: none !important; }
+.cal-day.full-res::after { content: ''; position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); width: 4px; height: 4px; border-radius: 50%; background: var(--green); }
+.cal-day.part-res::after { content: ''; position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+
+.hist-divider { height: 1px; background: var(--border); margin: 8px 20px; }
+.hist-record { padding: 14px 20px 20px; }
+.hist-rec-label { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--text-dim); letter-spacing: 0.12em; margin-bottom: 10px; }
+.hist-stat-row { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--text-dim); margin-bottom: 14px; }
+.hist-stat-row .h-res { color: var(--green); } .hist-stat-row .h-tot { color: var(--accent); }
+.hist-item { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; display: flex; align-items: center; padding: 12px 14px; gap: 10px; }
+.hist-item.h-resolved { opacity: 0.45; }
+.h-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--accent); }
+.hist-item.h-resolved .h-dot { background: var(--green); }
+.h-name { flex: 1; font-size: 14px; }
+.hist-item.h-resolved .h-name { text-decoration: line-through; color: var(--text-dim); }
+.h-tag { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--green); }
+.no-record { text-align: center; padding: 32px; font-size: 13px; color: var(--text-dim); line-height: 2; }
+
+/* BOTTOM NAV */
+.bnav { position: fixed; bottom: 0; left: 0; right: 0; background: #0a0a0a; border-top: 1px solid var(--border); display: flex; z-index: 200; padding-bottom: env(safe-area-inset-bottom,0px); }
+.bnav-btn { flex: 1; padding: 12px 0 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; background: none; border: none; font-family: 'Space Mono', monospace; font-size: 8px; color: var(--text-dim); letter-spacing: 0.1em; text-transform: uppercase; transition: color 0.2s; }
+.bnav-btn.active { color: var(--accent); }
+.bnav-icon { font-size: 17px; line-height: 1; }
+.spacer { height: 80px; }
+</style>
+</head>
+<body>
+
+<!-- ═══ CHECK PAGE ═══ -->
+<div class="page active" id="pg-check">
+  <div class="hdr">
+    <div class="hdr-row">
+      <div>
+        <div class="hdr-title">我现在怎么了</div>
+        <div class="hdr-sub">BODY CHECK-IN · <span id="checkDate"></span></div>
+      </div>
+      <button class="ghost-btn" onclick="resetAll()">清空</button>
+    </div>
+    <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+  </div>
+
+  <div class="section">
+    <div class="sec-label">身体 <span class="badge" id="b1"></span></div>
+    <div id="list1"></div>
+  </div>
+  <div class="section">
+    <div class="sec-label">环境 <span class="badge" id="b2"></span></div>
+    <div id="list2"></div>
+  </div>
+  <div class="section">
+    <div class="sec-label">精神状态 <span class="badge" id="b3"></span></div>
+    <div id="list3"></div>
+  </div>
+  <div class="cust-section">
+    <div class="sec-label">自定义 <span class="badge" id="b4"></span></div>
+    <div id="custList"></div>
+    <div class="add-row">
+      <input class="cust-input" id="custInput" placeholder="添加你自己的项目…" maxlength="30"
+        onkeydown="if(event.key==='Enter')addCustom()">
+      <button class="add-btn" onclick="addCustom()">+</button>
+    </div>
+  </div>
+  <div class="confirm-wrap">
+    <button class="confirm-btn" id="confirmBtn" onclick="goSummary()">确定，查看总结 →</button>
+  </div>
+  <div class="spacer"></div>
+</div>
+
+<!-- ═══ SUMMARY PAGE ═══ -->
+<div class="page" id="pg-summary">
+  <div class="sum-hdr">
+    <div class="sum-hdr-row">
+      <button class="back-btn" onclick="goBack('pg-check')">←</button>
+      <div class="sum-title-wrap">
+        <div class="sum-title">现在的状况</div>
+        <div class="sum-sub" id="sumDate"></div>
+      </div>
+      <button class="ghost-btn" onclick="saveAndHistory()">存档</button>
+    </div>
+  </div>
+  <div class="sum-stat" id="sumStat"></div>
+  <div class="sum-section" id="sumList"></div>
+  <div class="spacer"></div>
+</div>
+
+<!-- ═══ HISTORY PAGE ═══ -->
+<div class="page" id="pg-history">
+  <div class="hist-hdr">
+    <div class="hdr-row">
+      <div>
+        <div class="hdr-title">历史记录</div>
+        <div class="hdr-sub">PAST CHECK-INS</div>
+      </div>
+    </div>
+  </div>
+  <div class="cal-wrap">
+    <div class="cal-nav">
+      <button class="cal-arr" onclick="calMove(-1)">‹</button>
+      <div class="cal-month" id="calMonth"></div>
+      <button class="cal-arr" onclick="calMove(1)">›</button>
+    </div>
+    <div class="cal-grid">
+      <div class="cal-dow">日</div><div class="cal-dow">一</div><div class="cal-dow">二</div>
+      <div class="cal-dow">三</div><div class="cal-dow">四</div><div class="cal-dow">五</div>
+      <div class="cal-dow">六</div>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+  </div>
+  <div class="hist-divider"></div>
+  <div class="hist-record" id="histRecord"></div>
+  <div class="spacer"></div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bnav">
+  <button class="bnav-btn active" id="nav-check" onclick="showPage('pg-check')">
+    <div class="bnav-icon">○</div><div>自查</div>
+  </button>
+  <button class="bnav-btn" id="nav-history" onclick="showPage('pg-history')">
+    <div class="bnav-icon">▦</div><div>历史</div>
+  </button>
+</div>
+
+<script>
+// ──────────────────────────────────────────
+// DATA
+// ──────────────────────────────────────────
+const ITEMS = {
+  1:[
+    {name:"饿了",hint:"上次吃饭是什么时候？脑子里有没有开始找食物相关信息？摸一下左边肋骨下方。"},
+    {name:"渴了",hint:"今天喝了多少水？"},
+    {name:"累了 / 困了",hint:"昨晚睡了几小时？最近睡眠整体如何？身体疲劳还是脑子疲劳？"},
+    {name:"想上厕所",hint:"上次小便是什么时候？今天喝了咖啡因或大量水，可以直接去试试。"},
+    {name:"需要清洁",hint:"上次洗澡是什么时候？有没有干掉的汗液或身体某处让你不舒服？"},
+    {name:"太冷 / 太热",hint:"摸一下后颈——出汗说明热了，冰凉说明冷了。感觉冷但加衣没用，可能是饿了。"},
+    {name:"局部疼痛",hint:"头晕、眼压、腰酸、腿寒……具体哪里不舒服？"},
+    {name:"身体僵硬",hint:"已经保持同一个姿势很久了吗？站起来动一动。"},
+    {name:"快来月经",hint:"上次月经是什么时候？现在处于周期的哪个阶段？"},
+    {name:"药物 / 咖啡因反应",hint:"今天吃了什么药？咖啡因摄入情况如何？是否有冲突的药物组合？大量喝水可能有帮助。"},
+  ],
+  2:[
+    {name:"周围噪音太大",hint:"戴上降噪耳机或耳塞，感觉好一点了吗？"},
+    {name:"光线太强",hint:"拉上窗帘，调低屏幕亮度，或者干脆去厕所待十分钟。"},
+    {name:"感官过载",hint:"环境是否有强烈气味、嘈杂声音、闪烁光线让你不适？"},
+    {name:"房间缺氧 / 太闷",hint:"深吸一口气，感受一下。开窗或换个地方待一会儿。"},
+    {name:"有未完成的事压着",hint:"是否有一件事一直挂在脑子里没处理？那可能是它在消耗你。"},
+  ],
+  3:[
+    {name:"睡眠质量差",hint:"昨晚睡得怎么样？前天呢？睡眠累积的不适很难快速缓解，今天减少剧烈消耗。"},
+    {name:"情绪积压",hint:"今天有什么负面情绪还没处理？试着找个方式排出去。"},
+    {name:"本周社交透支",hint:"最近有没有大量高消耗社交？内向型需要独处时间恢复。"},
+    {name:"两周没彻底放松过",hint:"上次真正放空是什么时候？"},
+    {name:"肌肉紧张",hint:"深吸气，憋几秒，呼出时全身放松。感觉好一点了吗？"},
+    {name:"内耗过度",hint:"有没有在反复纠结某个决定？糟糕的决策、没完成的目标……"},
+  ],
+};
+
+// ──────────────────────────────────────────
+// STATE
+// ──────────────────────────────────────────
+let checked = {};        // "1-0" -> bool
+let customChecked = {};  // index -> bool
+let resolved = {};       // "1-0" -> bool  (summary page)
+let customResolved = {}; // index -> bool
+
+let customs = JSON.parse(localStorage.getItem('customs')||'[]');
+let history = JSON.parse(localStorage.getItem('history')||'{}');
+
+let calY, calM, calSel;
+
+// ──────────────────────────────────────────
+// UTILS
+// ──────────────────────────────────────────
+function todayKey(){
+  const d=new Date();
+  return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+}
+function p2(n){return String(n).padStart(2,'0');}
+function fmtKey(y,m,d){return `${y}-${p2(m)}-${p2(d)}`;}
+function keyLabel(k){
+  if(!k)return'';
+  const[y,m,d]=k.split('-');
+  const days=['日','一','二','三','四','五','六'];
+  const dt=new Date(+y,+m-1,+d);
+  return `${+m}月${+d}日 周${days[dt.getDay()]}`;
+}
+function checkedList(){
+  const r=[];
+  [1,2,3].forEach(g=>ITEMS[g].forEach((it,i)=>{
+    if(checked[`${g}-${i}`])r.push({key:`${g}-${i}`,name:it.name,hint:it.hint,isC:false,idx:-1});
+  }));
+  customs.forEach((t,i)=>{
+    if(customChecked[i])r.push({key:`c-${i}`,name:t,hint:'',isC:true,idx:i});
+  });
+  return r;
+}
+
+// ──────────────────────────────────────────
+// PAGE ROUTING
+// ──────────────────────────────────────────
+function showPage(id, noNav){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(!noNav){
+    document.querySelectorAll('.bnav-btn').forEach(b=>b.classList.remove('active'));
+    if(id==='pg-check') document.getElementById('nav-check').classList.add('active');
+    if(id==='pg-history') document.getElementById('nav-history').classList.add('active');
+  }
+  if(id==='pg-history') renderCal();
+}
+function goBack(target){ showPage(target); }
+function goSummary(){
+  resolved={}; customResolved={};
+  renderSummary();
+  showPage('pg-summary', true);
+}
+function saveAndHistory(){
+  saveToday();
+  showPage('pg-history');
+}
+
+// ──────────────────────────────────────────
+// CHECK PAGE
+// ──────────────────────────────────────────
+function buildCheckPage(){
+  const now=new Date();
+  const days=['日','一','二','三','四','五','六'];
+  document.getElementById('checkDate').textContent=
+    `${now.getMonth()+1}月${now.getDate()}日 周${days[now.getDay()]}`;
+
+  [1,2,3].forEach(g=>{
+    const c=document.getElementById(`list${g}`);
+    c.innerHTML='';
+    ITEMS[g].forEach((it,i)=>{
+      const key=`${g}-${i}`;
+      const el=document.createElement('div');
+      el.className='item'+(checked[key]?' checked':'');
+      el.innerHTML=`
+        <div class="item-main" onclick="toggleCheck('${key}',this.closest('.item'))">
+          <div class="chk-circle"></div>
+          <div class="item-body">
+            <div class="item-name">${it.name}</div>
+            <div class="item-hint">${it.hint}</div>
+          </div>
+          <div class="expand-btn" onclick="event.stopPropagation();this.closest('.item').classList.toggle('expanded')">+</div>
+        </div>`;
+      c.appendChild(el);
+    });
+  });
+  renderCustList();
+  updateProgress();
+}
+
+function toggleCheck(key,el){
+  checked[key]=!checked[key];
+  el.classList.toggle('checked',!!checked[key]);
+  updateProgress();
+}
+
+function renderCustList(){
+  const c=document.getElementById('custList');
+  c.innerHTML='';
+  customs.forEach((text,i)=>{
+    const el=document.createElement('div');
+    el.className='cust-item'+(customChecked[i]?' checked':'');
+    el.innerHTML=`
+      <div class="chk-circle"></div>
+      <div class="cust-item-text">${text}</div>
+      <button class="del-btn" onclick="event.stopPropagation();deleteCustom(${i})">×</button>`;
+    el.onclick=(e)=>{
+      if(e.target.classList.contains('del-btn'))return;
+      customChecked[i]=!customChecked[i];
+      el.classList.toggle('checked',!!customChecked[i]);
+      updateProgress();
+    };
+    c.appendChild(el);
+  });
+  localStorage.setItem('customs',JSON.stringify(customs));
+}
+
+function addCustom(){
+  const inp=document.getElementById('custInput');
+  const v=inp.value.trim();
+  if(!v)return;
+  customs.push(v);
+  inp.value='';
+  renderCustList();
+  updateProgress();
+}
+
+function deleteCustom(i){
+  customs.splice(i,1);
+  const ncc={};
+  Object.keys(customChecked).forEach(k=>{
+    const ki=+k;
+    if(ki<i)ncc[ki]=customChecked[k];
+    else if(ki>i)ncc[ki-1]=customChecked[k];
+  });
+  customChecked=ncc;
+  renderCustList();
+  updateProgress();
+}
+
+function updateProgress(){
+  const total=Object.values(ITEMS).flat().length+customs.length;
+  const cnt=Object.values(checked).filter(Boolean).length+Object.values(customChecked).filter(Boolean).length;
+  document.getElementById('progFill').style.width=total?(cnt/total*100)+'%':'0%';
+  document.getElementById('confirmBtn').classList.toggle('ready',cnt>0);
+  const b=(g)=>ITEMS[g].reduce((s,_,i)=>s+(checked[`${g}-${i}`]?1:0),0);
+  [[1,'b1'],[2,'b2'],[3,'b3']].forEach(([g,id])=>{
+    const el=document.getElementById(id),n=b(g);
+    el.textContent=n; el.classList.toggle('show',n>0);
+  });
+  const b4=Object.values(customChecked).filter(Boolean).length;
+  const b4el=document.getElementById('b4');
+  b4el.textContent=b4; b4el.classList.toggle('show',b4>0);
+}
+
+function resetAll(){
+  checked={}; customChecked={}; resolved={}; customResolved={};
+  buildCheckPage();
+}
+
+// ──────────────────────────────────────────
+// SUMMARY PAGE
+// ──────────────────────────────────────────
+function renderSummary(){
+  document.getElementById('sumDate').textContent=keyLabel(todayKey());
+  const items=checkedList();
+  const list=document.getElementById('sumList');
+  list.innerHTML='';
+
+  if(!items.length){
+    list.innerHTML='<div class="sum-empty">没有勾选任何项目<br>← 返回继续排查</div>';
+    document.getElementById('sumStat').innerHTML='';
+    return;
+  }
+  updateSumStat(items);
+
+  items.forEach(it=>{
+    const isRes=it.isC?customResolved[it.idx]:resolved[it.key];
+    const el=document.createElement('div');
+    el.className='todo'+(isRes?' resolved':'');
+    el.innerHTML=`
+      <div class="todo-main" onclick="toggleResolved('${it.key}',${it.isC},${it.idx},this.closest('.todo'))">
+        <div class="todo-dot"></div>
+        <div class="todo-body">
+          <div class="todo-name">${it.name}</div>
+          ${it.hint?`<div class="todo-hint">${it.hint}</div>`:''}
+        </div>
+        ${it.hint?`<div class="todo-exp" onclick="event.stopPropagation();this.closest('.todo').classList.toggle('expanded')">+</div>`:''}
+      </div>`;
+    list.appendChild(el);
+  });
+}
+
+function toggleResolved(key,isC,idx,el){
+  if(isC){ customResolved[idx]=!customResolved[idx]; el.classList.toggle('resolved',!!customResolved[idx]); }
+  else { resolved[key]=!resolved[key]; el.classList.toggle('resolved',!!resolved[key]); }
+  updateSumStat(checkedList());
+}
+
+function updateSumStat(items){
+  const total=items.length;
+  const res=items.filter(it=>it.isC?customResolved[it.idx]:resolved[it.key]).length;
+  document.getElementById('sumStat').innerHTML=
+    total?`已解决 <span class="s-res">${res}</span> / <span class="s-tot">${total}</span> 项`:'';
+}
+
+// ──────────────────────────────────────────
+// SAVE
+// ──────────────────────────────────────────
+function saveToday(){
+  const key=todayKey();
+  const items=[];
+  [1,2,3].forEach(g=>ITEMS[g].forEach((it,i)=>{
+    const k=`${g}-${i}`;
+    if(checked[k])items.push({key:k,name:it.name,hint:it.hint,resolved:!!resolved[k]});
+  }));
+  const custItems=customs
+    .map((t,i)=>({name:t,resolved:!!customResolved[i],checked:!!customChecked[i]}))
+    .filter(c=>c.checked);
+  history[key]={items,customs:custItems,savedAt:new Date().toISOString()};
+  localStorage.setItem('history',JSON.stringify(history));
+  calSel=key;
+}
+
+// ──────────────────────────────────────────
+// CALENDAR & HISTORY
+// ──────────────────────────────────────────
+function renderCal(){
+  const now=new Date();
+  if(!calY){calY=now.getFullYear();calM=now.getMonth()+1;}
+  const mNames=['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
+  document.getElementById('calMonth').textContent=`${calY} · ${mNames[calM-1]}`;
+
+  const grid=document.getElementById('calGrid');
+  grid.innerHTML='';
+  const firstDow=new Date(calY,calM-1,1).getDay();
+  const dim=new Date(calY,calM,0).getDate();
+  const todayStr=todayKey();
+
+  for(let i=0;i<firstDow;i++){const b=document.createElement('div');grid.appendChild(b);}
+
+  for(let d=1;d<=dim;d++){
+    const dk=fmtKey(calY,calM,d);
+    const el=document.createElement('div');
+    el.className='cal-day in-month';
+    el.textContent=d;
+    if(dk===todayStr)el.classList.add('today');
+    if(dk===calSel)el.classList.add('selected');
+    const rec=history[dk];
+    if(rec){
+      el.classList.add('has-data');
+      const tot=rec.items.length+(rec.customs||[]).length;
+      const res=rec.items.filter(x=>x.resolved).length+(rec.customs||[]).filter(x=>x.resolved).length;
+      if(tot>0&&res===tot)el.classList.add('full-res');
+      else if(res>0)el.classList.add('part-res');
+    }
+    el.onclick=()=>{calSel=dk;renderCal();renderHistRec(dk);};
+    grid.appendChild(el);
+  }
+  if(calSel)renderHistRec(calSel);
+}
+
+function calMove(dir){
+  calM+=dir;
+  if(calM<1){calM=12;calY--;}
+  if(calM>12){calM=1;calY++;}
+  renderCal();
+}
+
+function renderHistRec(dk){
+  const el=document.getElementById('histRecord');
+  const rec=history[dk];
+  if(!rec){el.innerHTML=`<div class="no-record">这天没有记录<br>在自查页勾选后点"存档"即可保存</div>`;return;}
+  const all=[...rec.items,...(rec.customs||[]).map(c=>({name:c.name||c.text,hint:'',resolved:c.resolved}))];
+  const tot=all.length, res=all.filter(x=>x.resolved).length;
+  let html=`<div class="hist-rec-label">${keyLabel(dk)}</div>`;
+  html+=`<div class="hist-stat-row">共 <span class="h-tot">${tot}</span> 项 · 解决了 <span class="h-res">${res}</span> 项</div>`;
+  all.forEach(it=>{
+    html+=`<div class="hist-item${it.resolved?' h-resolved':''}">
+      <div class="h-dot"></div>
+      <div class="h-name">${it.name}</div>
+      ${it.resolved?'<div class="h-tag">✓ 已解决</div>':''}
+    </div>`;
+  });
+  el.innerHTML=html;
+}
+
+// ──────────────────────────────────────────
+// INIT
+// ──────────────────────────────────────────
+buildCheckPage();
+const _n=new Date(); calY=_n.getFullYear(); calM=_n.getMonth()+1; calSel=todayKey();
+</script>
+</body>
+</html>
